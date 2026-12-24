@@ -21,6 +21,7 @@ local notifyEvent = remotes:WaitForChild("Notify")
 local buyFunction = remotes:WaitForChild("BuyUpgrade")
 local snatchEvent = remotes:WaitForChild("Snatch")
 local snatchFx    = remotes:WaitForChild("SnatchFx")
+local shopOpenEvent = remotes:WaitForChild("ShopOpen")
 
 -------------------------------------------------
 -- WARNA
@@ -267,6 +268,20 @@ local carryHint = makeLabel(statusFrame, {
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 
+-- kecepatan jalan saat membawa: hewan berat = lebih lambat
+local speedLabel = makeLabel(statusFrame, {
+	Name = "Speed",
+	Size = UDim2.new(0, 160, 0, 26),
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -12, 0, 10),
+	Font = Enum.Font.GothamBold,
+	Text = "",
+	TextColor3 = C.Accent,
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Visible = false,
+})
+
 local healTrack = Instance.new("Frame")
 healTrack.Name = "HealTrack"
 healTrack.AnchorPoint = Vector2.new(0, 0)
@@ -313,6 +328,40 @@ shopButton.TextSize = 20
 shopButton.AutoButtonColor = true
 shopButton.Parent = gui
 round(shopButton, 14)
+
+-- ===== CHIP ZONA (tengah atas) =====
+local zoneChip = Instance.new("Frame")
+zoneChip.Name = "ZoneChip"
+zoneChip.AnchorPoint = Vector2.new(0.5, 0)
+zoneChip.Position = UDim2.new(0.5, -90, 0, 12)
+zoneChip.Size = UDim2.new(0, 280, 0, 54)
+zoneChip.BackgroundColor3 = C.Panel
+zoneChip.BackgroundTransparency = 0.12
+zoneChip.Visible = false
+zoneChip.Parent = gui
+round(zoneChip, 14)
+local zoneStroke = stroke(zoneChip, C.Accent, 2)
+
+local zoneTitle = makeLabel(zoneChip, {
+	Name = "Title",
+	Size = UDim2.new(1, -24, 0, 24),
+	Position = UDim2.new(0, 12, 0, 6),
+	Font = Enum.Font.GothamBold,
+	Text = "",
+	TextColor3 = C.Text,
+	TextSize = 17,
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+
+local zoneSub = makeLabel(zoneChip, {
+	Name = "Sub",
+	Size = UDim2.new(1, -24, 0, 18),
+	Position = UDim2.new(0, 12, 0, 30),
+	Text = "",
+	TextColor3 = C.Muted,
+	TextSize = 12,
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
 
 -- ===== TOMBOL RAMPAS (muncul saat ada pemain membawa di dekatmu) =====
 local snatchButton = Instance.new("TextButton")
@@ -443,11 +492,17 @@ local shopCash = makeLabel(shopPanel, {
 	TextXAlignment = Enum.TextXAlignment.Left,
 })
 
-local rowsContainer = Instance.new("Frame")
+local rowsContainer = Instance.new("ScrollingFrame")
 rowsContainer.Name = "Rows"
 rowsContainer.Size = UDim2.new(1, -32, 1, -104)
 rowsContainer.Position = UDim2.new(0, 16, 0, 88)
 rowsContainer.BackgroundTransparency = 1
+rowsContainer.BorderSizePixel = 0
+rowsContainer.ScrollBarThickness = 6
+rowsContainer.ScrollBarImageColor3 = C.Gold
+rowsContainer.CanvasSize = UDim2.new(0, 0, 0, 0)
+rowsContainer.AutomaticCanvasSize = Enum.AutomaticSize.Y
+rowsContainer.ScrollingDirection = Enum.ScrollingDirection.Y
 rowsContainer.Parent = shopPanel
 
 local rowsLayout = Instance.new("UIListLayout")
@@ -587,6 +642,11 @@ shopBackdrop.MouseButton1Click:Connect(function()
 	setShopOpen(false)
 end)
 
+-- kios di map meminta klien membuka panel toko
+shopOpenEvent.OnClientEvent:Connect(function()
+	setShopOpen(true)
+end)
+
 -------------------------------------------------
 -- TATA LAYOUT RESPONSIF
 -------------------------------------------------
@@ -617,6 +677,12 @@ local function applyLayout()
 		0, math.min(400, vp.Y - 70)
 	)
 
+	-- chip zona disesuaikan supaya tidak tertimpa frame cash di kanan atas
+	local cashWidth = math.clamp(vp.X * 0.32, 150, 200)
+	local zoneWidth = math.clamp(vp.X - cashWidth - 40, 140, 300)
+	zoneChip.Size = UDim2.new(0, zoneWidth, 0, 54)
+	zoneChip.Position = UDim2.new(0.5, -(cashWidth / 2) - 6, 0, 12)
+
 	hintFrame.Size = UDim2.new(0, math.min(400, vp.X - 32), 0, 180)
 end
 
@@ -646,6 +712,19 @@ local function refreshCarry()
 	local current = player:GetAttribute("Carrying") or 0
 	local maximum = player:GetAttribute("CarryMax") or 1
 	carryText.Text = "Membawa " .. current .. "/" .. maximum
+
+	-- bobot dan kecepatan hanya relevan saat sedang membawa hewan
+	local mass = player:GetAttribute("CarryMass") or 0
+	local speed = player:GetAttribute("CarrySpeed") or Config.CarrySpeed.Base
+
+	if current < 1 then
+		speedLabel.Visible = false
+		return
+	end
+
+	speedLabel.Visible = true
+	speedLabel.Text = mass .. " kg • " .. math.floor(speed)
+	speedLabel.TextColor3 = (speed < Config.CarrySpeed.Base) and C.Gold or C.Accent
 end
 
 local function refreshHeal()
@@ -658,6 +737,8 @@ end
 -- KONTEKS PER FRAME: target rampas + peringatan bahaya
 -------------------------------------------------
 local snatchTarget = nil
+local currentBiome = nil
+local currentBiomeRisk = false
 
 local function updateContext()
 	local character = player.Character
@@ -697,6 +778,46 @@ local function updateContext()
 		snatchButton.Visible = false
 	end
 
+	-- chip zona: tampilkan nama biome yang sedang dimasuki
+	if hrp then
+		local x, z = hrp.Position.X, hrp.Position.Z
+		local biome = Config.GetZone(math.sqrt(x * x + z * z))
+
+		if currentBiome ~= biome.Key then
+			currentBiome = biome.Key
+			currentBiomeRisk = biome.Risk == true
+
+			zoneTitle.Text = biome.Name
+			zoneTitle.TextColor3 = biome.Color or C.Text
+			zoneStroke.Color = biome.Color or C.Accent
+
+			if biome.Risk then
+				zoneSub.Text = "AWAS • " .. biome.Subtitle
+				zoneSub.TextColor3 = C.Danger
+			else
+				zoneSub.Text = biome.Subtitle
+				zoneSub.TextColor3 = C.Muted
+			end
+
+			zoneChip.Visible = true
+
+			-- kilau singkat supaya perpindahan zona terasa
+			TweenService:Create(zoneChip,
+				TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ BackgroundTransparency = 0.5 }
+			):Play()
+			task.delay(0.3, function()
+				TweenService:Create(zoneChip,
+					TweenInfo.new(0.45),
+					{ BackgroundTransparency = 0.12 }
+				):Play()
+			end)
+		end
+	else
+		zoneChip.Visible = false
+		currentBiome = nil
+	end
+
 	-- peringatan kalau sedang membawa dan ada pemain lain di dekatmu
 	local carrying = player:GetAttribute("Carrying") or 0
 	if carrying < 1 then
@@ -720,6 +841,9 @@ local function updateContext()
 
 	if danger then
 		carryHint.Text = "AWAS! Pemain lain di dekatmu"
+		carryHint.TextColor3 = C.Danger
+	elseif currentBiomeRisk then
+		carryHint.Text = "Penjaga zona bisa mengejar — ke klinik!"
 		carryHint.TextColor3 = C.Danger
 	else
 		carryHint.Text = "Menuju klinik berwarna milikmu"
@@ -748,6 +872,8 @@ end)
 player:GetAttributeChangedSignal("Cash"):Connect(refreshCash)
 player:GetAttributeChangedSignal("Carrying"):Connect(refreshCarry)
 player:GetAttributeChangedSignal("CarryMax"):Connect(refreshCarry)
+player:GetAttributeChangedSignal("CarryMass"):Connect(refreshCarry)
+player:GetAttributeChangedSignal("CarrySpeed"):Connect(refreshCarry)
 player:GetAttributeChangedSignal("Healing"):Connect(refreshHeal)
 
 notifyEvent.OnClientEvent:Connect(function(message, kind)
