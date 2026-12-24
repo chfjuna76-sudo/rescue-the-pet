@@ -214,6 +214,76 @@ Viralitas muncul di Phase 2, dan itupun tidak dijamin — tergantung eksekusi da
 
 ---
 
+## 8b. Revisi batch 2 — setelah tes pertama
+
+Empat laporan dari tes pertama, ditambah dua permintaan desain.
+
+### 1. Tanah abu-abu saat kamera digeser (z-fighting)
+Template Baseplate punya permukaan abu-abu di Y = 0, persis setinggi rumput.
+Dua permukaan coplanar → GPU bingung menampilkan yang mana, dan warnanya
+berkedip saat kamera bergerak.
+
+**Perbaikan:** `buildMap()` menghapus objek `Baseplate` dan `SpawnLocation`
+bawaan template sebelum membangun peta. Tanah biome kini dibuat bertingkat
+0,02 stud per cincin sehingga tidak ada dua permukaan yang posisinya sama
+persis.
+
+### 2. Hewan terasa kaku
+Model sebelumnya 100% kotak dan diam total.
+
+**Perbaikan:**
+- Bentuk dicampur: **Ball** untuk kepala/bulu, **Cylinder** untuk kaki dan ekor,
+  **Wedge** untuk telinga
+- Detail wajah: mata, hidung, moncong/muncung, kumis, telinga dalam
+- **Animasi idle dari server**: badan bernapas (ukuran Y berubah ±0,04),
+  kepala mengangguk ±3,5°, ekor menyapu ±20° — semua lewat `CFrame`, tanpa
+  rig, tanpa animasi unduhan, dan otomatis berhenti saat hewan dibawa
+
+Biaya: 18 bagian × 12 hewan = 216 part, digerakkan tiap frame. Masih murah
+karena seluruhnya hanya penulisan `CFrame`, tanpa fisika.
+
+### 3. Toko tidak bisa di-scroll + kios fisik
+Panel `Frame` berganti jadi **`ScrollingFrame`** dengan `AutomaticCanvasSize`
+sehingga daftar upgrade ikut menyesuaikan tinggi isi, dan tombol BELI tetap
+terjangkau di layar kecil.
+
+**Kios fisik** (`buildKiosk()`): bangunan dari Part dengan papan nama neon
+"TOKO" dan `ProximityPrompt` "Buka Toko". Mendekat → server kirim `ShopOpen`
+→ klien membuka panel yang sama dengan tombol TOKO. Meniru ritme Steal an Egg
+di mana toko adalah *tempat*, bukan sekadar tombol.
+
+### 4. Bobot mengikuti rarity
+`Config.CarrySpeed` = `{ Base = 16, PerKg = 0.2, Min = 8 }`, dan tiap rarity
+punya `Mass` (5 → 48 kg). Kecepatan dihitung server saat hewan diambil,
+dijatuhkan, disembuhkan, atau dirampas.
+
+Ini bukan sekadar hiasan: **nilai 13,5 (kecepatan penjaga) sengaja ditaruh
+di antara Uncommon (14) dan Rare (12,8)**. Hewan murah bisa kamu loloskan;
+hewan mahal hampir pasti ketangkap. Risiko dan hadiah akhirnya seimbang.
+
+### 5. Biome (permintaan tambahan)
+Lima cincin (`Config.Biomes`) dengan warna tanah, jenis dekorasi, dan nama
+berbeda: Taman Pusat → Padang Rumput → Hutan Lebat → Tebing Bahaya →
+Lembah Klinik. Papan nama di tiap batas, chip nama zona di HUD, dan
+peringatan merah saat masuk zona rawan.
+
+Dekorasi ditanam per biome (pohon, batu, pohon kering) dengan daftar
+`keepOut` supaya tidak menabrak spawn, kios, klinik, atau papan nama.
+
+### 6. Penjaga zona (permintaan tambahan)
+NPC melayang dari Part di Hutan dan Tebing. Keadaan: **Patroli → Chase →
+Return**. Tidak memakai Humanoid — seluruh model digerakkan `PivotTo` dari
+server, jadi tidak ada antrian fisika dan tidak bisa dimanipulasi klien.
+
+Batasan yang saya pakai supaya adil:
+- Menargetkan hanya pemain yang **sedang membawa hewan**
+- **Tidak pernah keluar dari cincin biome-nya** (waypoint dan target dibatasi
+  radius biome) → begitu pemain melewati batas, penjaga berhenti
+- Cooldown 6 detik antar tangkapan, waktu kejar 7 detik
+- Hewan yang direbut **dikembalikan ke titik spawn aslinya**, bukan hilang
+
+---
+
 ## 9. Urutan pengerjaan yang disarankan
 
 | # | Tugas | Status |
@@ -224,19 +294,28 @@ Viralitas muncul di Phase 2, dan itupun tidak dijamin — tergantung eksekusi da
 | 4 | Stun + feedback kuat | ✅ |
 | 5 | Leaderstats + pengumuman | ✅ |
 | 6 | Daily reward | ✅ |
+| 6b | Perbaikan lantai abu-abu | ✅ |
+| 6c | Model hewan + animasi idle | ✅ |
+| 6d | Toko scroll + kios fisik | ✅ |
+| 6e | Bobot rarity → kecepatan bawa | ✅ |
+| 6f | Biome + papan nama + chip zona | ✅ |
+| 6g | Penjaga zona (NPC pengejar) | ✅ |
 | 7 | Rampas dari klinik + tembok | ⬜ Belum |
 | 8 | Optimasi mobile menyeluruh | ⬜ Belum |
 | 9 | Publish + ikon + thumbnail | ⬜ Belum |
 | 10 | Game Pass | ⬜ Belum |
 
-**Jangan promosikan sebelum nomor 8 selesai.** Nomor 1–6 sudah dikerjakan,
-jadi game ini sekarang sudah punya loop inti *dan* lapisan sosialnya. Tapi
-pemain yang datang lalu langsung lag di HP tidak akan kembali, dan Roblox
-mencatat angka itu untuk menentukan apakah game-mu direkomendasikan.
+**Jangan promosikan sebelum nomor 8 selesai.** Nomor 1–6g sudah dikerjakan,
+jadi game ini sekarang sudah punya loop inti, lapisan sosial, biome, dan
+penjaga zona. Tapi pemain yang datang lalu langsung lag di HP tidak akan
+kembali, dan Roblox mencatat angka itu untuk menentukan apakah game-mu
+direkomendasikan.
 
 **Langkah berikutnya yang paling penting: nomor 1.** Semua kode sudah lolos
-analisis statis, tapi belum pernah dijalankan sekali pun. Error yang muncul
-waktu pertama kali ditekan Play tidak akan ketahuan sampai kamu mencobanya.
+analisis statis, tapi belum pernah dijalankan sekali pun. Batch 2 ini
+menambahkan AI penjaga yang bergerak tiap frame — bagian yang paling mungkin
+punya bug runtime. Error yang muncul waktu pertama kali ditekan Play tidak
+akan ketahuan sampai kamu mencobanya.
 
 ---
 
