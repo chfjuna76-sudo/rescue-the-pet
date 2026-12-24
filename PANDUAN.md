@@ -132,6 +132,10 @@ Workspace
 >
 > Kalau salah, klik kanan objek → **Delete**, lalu ulangi.
 
+> **Soal Baseplate:** setelah game jalan, Baseplate abu-abu bawaan template
+> dihapus otomatis oleh `GameServer` dan diganti tanah rumput.
+> Kamu tidak perlu menghapusnya manual.
+
 ---
 
 ## BAGIAN 4 — Tes pertama
@@ -140,10 +144,14 @@ Workspace
 2. Tunggu beberapa detik
 
 **Yang harus muncul:**
-- Peta rumput hijau dengan pohon dan pagar
+- Peta rumput dengan **5 biome** berwarna berbeda (hijau di tengah, tanah merah di pinggir)
+- Pohon dan batu yang menyebar sesuai biome
 - 4 bangunan klinik berwarna berbeda
+- **Kios TOKO** berwarna emas di dekat titik spawn
+- **Papan nama zona** di batas tiap biome
 - Hewan-hewan kecil berdiri di map, dengan label warna di atasnya
 - Kotak **Cash** di kanan atas
+- **Chip nama zona** di atas layar (contoh: TAMAN PUSAT)
 - Panel **Membawa 0/1** di bawah tengah
 - Tombol **TOKO** di kanan bawah
 - Jendela **Cara Main** yang menghilang sendiri setelah 25 detik
@@ -153,18 +161,47 @@ Workspace
 [PetRescue] Server siap. 12 hewan di map.
 ```
 
-### Zona spawn — sumber uang utama
-Titik spawn hewan ada tiga warna, dan ini menentukan seberapa langka hewannya:
+### Biome dan zona spawn — sumber uang utama
 
-| Warna | Zona | Hewan yang muncul |
+Peta dibagi jadi 5 cincin biome. Tanah, pohon, dan isinya berubah tiap biome,
+dan **makin jauh dari tengah, makin langka hewannya**:
+
+| Biome | Jarak | Hewan yang muncul | Risiko |
+|---|---|---|---|
+| 🟢 Taman Pusat | 0–45 | — (spawn & kios) | aman |
+| 🟢 Padang Rumput | 45–78 | Common, Uncommon | aman |
+| 🟡 Hutan Lebat | 78–106 | + Rare, Epic | penjaga + rampas |
+| 🔴 Tebing Bahaya | 106–130 | + Legendary, Mythic | penjaga + rampas |
+| 🔵 Lembah Klinik | 130–200 | — (lokasi klinik) | aman |
+
+Kalau kamu cuma muter di tengah, uangmu akan macet. Hadiah besar ada di
+Hutan dan Tebing — tapi di situ juga ada penjaga dan pemain lain.
+
+### Bobot hewan — mekanik khas game ini
+Hewan yang lebih langka **lebih berat**, jadi kamu jalan lebih lambat saat
+membawanya:
+
+| Rarity | Bobot | Kecepatan jalan |
 |---|---|---|
-| 🟢 Hijau | Zona Aman | Common, Uncommon |
-| 🟡 Kuning | Zona Menengah | + Rare, Epic |
-| 🔴 Merah | Zona Berbahaya | + Legendary, Mythic |
+| Common | 5 kg | 15 |
+| Uncommon | 10 kg | 14 |
+| Rare | 16 kg | 12,8 |
+| Epic | 24 kg | 11,2 |
+| Legendary | 34 kg | 9,2 |
+| Mythic | 48 kg | 8 (paling lambat) |
 
-Titik spawn hijau ada di dekat tengah, merah di pinggir map.
-**Makin jauh dari spawn, makin besar hadiahnya** — di situlah uang untuk upgrade
-mahal. Kalau kamu cuma muter di tengah, uangmu akan macet.
+Angka kecepatan tampil di panel bawah saat kamu membawa hewan.
+Kecepatan normal tanpa beban adalah **16**.
+
+### Penjaga zona
+Di Hutan dan Tebing ada **NPC penjaga melayang** bertanda "PENJAGA":
+
+- Dia mengabaikan pemain yang tidak membawa hewan
+- Begitu kamu masuk zonanya sambil membawa hewan, dia **mengejar**
+- Kalau ketangkap: hewanmu direbut, dikembalikan ke sarangnya, dan kamu kena stun
+- **Dia tidak bisa keluar dari zonanya** — begitu kamu melewati batas, kamu aman
+- Kecepatannya 13,5: hewan Common/Uncommon masih bisa kamu loloskan,
+  Rare ke atas hampir pasti ketangkap
 
 ### Cara bermain
 1. Berjalan ke hewan (WASD, atau thumbstick di HP)
@@ -173,7 +210,7 @@ mahal. Kalau kamu cuma muter di tengah, uangmu akan macet.
 4. Cari klinik yang **namamu tertulis di papan namanya**
 5. Masuk ke lantai hijau menyala di dalam klinik
 6. Bil sembuh berjalan → **+Cash** muncul
-7. Klik **TOKO** untuk beli upgrade
+7. Buka **TOKO** — lewat kios emas di dekat spawn, atau tombol TOKO di kanan bawah
 
 ### Mekanik rampas
 - Kalau ada pemain lain **sedang membawa hewan** di dekatmu, tombol merah **RAMPAS** muncul di bawah
@@ -212,6 +249,10 @@ Salin **seluruh teks merah** itu dan kirim. Sertakan juga:
 | Tidak ada hewan di map | Script belum jalan | Cek `GameServer` ada di ServerScriptService, jenis **Script** |
 | Tombol Rescue tidak muncul | Terlalu jauh | Dekati hewan, jarak maksimal 12 stud |
 | Uang tidak bertambah | Belum masuk zona klinik | Pastikan klinik **milikmu** (namamu di papan), bukan milik orang lain |
+| Tanah masih abu-abu | Baseplate template belum terhapus | Biarkan, `GameServer` menghapusnya otomatis saat Play |
+| Toko tidak bisa di-scroll | Versi lama panel toko | Pastikan `HUDClient` sudah ditempel ulang (panel kini ScrollingFrame) |
+| Kios tidak membuka toko | Terlalu jauh | Dekati kios emas, tekan **E** pada prompt "Buka Toko" |
+| Penjaga tidak muncul | Fitur dimatikan | Cek `Config.Guardians.Enabled = true` |
 | Layar hitam, tidak bisa gerak | Script error saat start | Baca teks merah di Output |
 | UI tidak muncul | `HUDClient` salah jenis | Harus **LocalScript**, bukan Script |
 
@@ -232,18 +273,19 @@ Untuk menguji apakah beberapa pemain bisa main bersama:
 
 Studio akan membuka dua jendela. Uji:
 - Dua pemain punya klinik masing-masing
-- Hewan yang dibawa pemain A tidak bisa diambil pemain B (belum ada fitur ini — Phase 2)
+- Hewan yang dibawa pemain A bisa dirampas pemain B lewat tombol **RAMPAS**
 - Uang terpisah per pemain
 
 ---
 
 ## Setelah game jalan
 
-Kalau loop inti sudah bisa dimainkan tanpa error, lapor ke saya. Langkah berikutnya
-(**Phase 2**) ada di `DESIGN.md`:
+Kalau loop inti sudah bisa dimainkan tanpa error, lapor ke saya. Yang sudah
+dikerjakan (cek `DESIGN.md`): mekanik rampas, biome, bobot hewan,
+penjaga zona, kios toko, papan peringkat, dan daily reward.
 
-- Mekanik **mencuri** hewan dari pemain lain — inti kekacauan viral
-- Bangunan klinik yang benar-benar milik pemain
-- Papan peringkat & pengumuman global
-- Daily reward
+Yang **belum** dikerjakan, urut sesuai nilai:
+
+- Mencuri hewan langsung dari klinik orang lain
+- Tembok pertahanan & mode bertahan
 - Game Pass untuk monetisasi
