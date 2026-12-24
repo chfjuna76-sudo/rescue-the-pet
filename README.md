@@ -26,14 +26,19 @@ diperbaiki, dan rencana Phase 2 yang belum dikerjakan.
 | Fitur | Detail |
 |---|---|
 | Loop inti | Cari → Rescue → bawa → sembuh → Cash |
-| 3 spesies | Anjing, kucing, kelinci — dibangun dari Part, tanpa aset unduhan |
+| 3 spesies | Anjing, kucing, kelinci — bentuk bulat/silinder, mata, telinga, ekor bergerak |
+| **Animasi idle** | Hewan bernapas, kepala mengangguk, ekor menyapu — tanpa rig atau aset |
 | 6 rarity | Common sampai Mythic, pengumuman server saat dapat yang langka |
-| **3 zona spawn** | Hijau/kuning/merah — makin jauh, makin langka dan mahal |
+| **5 biome** | Taman pusat, padang rumput, hutan lebat, tebing bahaya, lembah klinik — tanah, pohon, dan batu ikut berubah |
+| **Bobot rarity** | Hewan lebih langka = lebih berat = jalan lebih lambat saat dibawa |
+| **Penjaga zona** | NPC melayang di Hutan & Tebing, mengejar siapa pun yang membawa hewan di zonanya |
 | **Mekanik rampas** | Rebut hewan dari bahu pemain lain, korban terdiam 1,2 detik |
 | **Anti-griefing** | Cooldown 5 detik, maks 3/menit, akun < 7 hari kebal |
 | **Peringatan bahaya** | Panel bawah memerah kalau ada pemain mendekat saat kamu membawa |
+| **Chip zona** | Nama biome muncul di atas layar, memerah saat masuk zona rawan |
 | 4 klinik | Tiap pemain punya klinik sendiri, ditandai warna + nama |
-| 3 upgrade | Kecepatan sembuh, bonus uang, slot bawa |
+| **Kios toko** | Bangunan fisik di dekat spawn, tekan prompt untuk membuka upgrade |
+| 3 upgrade | Kecepatan sembuh, bonus uang, slot bawa (panel bisa di-scroll) |
 | **Leaderboard** | Cash + jumlah hewan, tampil otomatis di menu pemain Roblox |
 | **Reward harian** | +200 Cash tiap hari pertama login |
 | Penyimpanan data | DataStore dengan autosave + simpan saat server tutup |
@@ -51,7 +56,8 @@ src/
 └── HUDClient.luau   ← cash, indikator bawa, bil sembuh, toko, tombol rampas
 ```
 
-Semua elemen dunia **dibangun dari kode** — peta, pohon, klinik, hewan.
+Semua elemen dunia **dibangun dari kode** — peta dan biome-nya, pohon, batu,
+kios toko, papan nama zona, klinik, hewan, sampai penjaga zona.
 Tidak ada file aset, tidak ada yang perlu digambar di Studio.
 
 ---
